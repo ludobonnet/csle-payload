@@ -10,8 +10,16 @@
 -- ⚠️ À jouer AVANT toute migration ou restauration : ALTER DEFAULT PRIVILEGES ne couvre
 --    que les tables créées après lui (constaté côté LSAN, erreur 42501 sinon).
 
-CREATE ROLE csle_owner LOGIN PASSWORD :'owner_pwd';
-CREATE ROLE csle_app   LOGIN PASSWORD :'app_pwd';
+-- Plafonds de connexion : le serveur est partagé (max_connections = 100, dont 3 réservées
+-- au superutilisateur). Le 18 décembre 2026, un rôle LSAN a pris toutes les places et
+-- csle.fr est tombé en 500 (code 53300).
+--   csle_app   : pool de 5 (payload.config.ts) ×2, pour le chevauchement d'un redémarrage
+--   csle_owner : migrations de la CI uniquement
+CREATE ROLE csle_owner LOGIN CONNECTION LIMIT 3  PASSWORD :'owner_pwd';
+CREATE ROLE csle_app   LOGIN CONNECTION LIMIT 10 PASSWORD :'app_pwd';
+-- Sur un serveur déjà installé (superutilisateur) :
+--   ALTER ROLE csle_owner CONNECTION LIMIT 3;
+--   ALTER ROLE csle_app   CONNECTION LIMIT 10;
 CREATE DATABASE csle OWNER csle_owner;
 
 -- Des rôles distincts n'isolent pas les bases : CONNECT est accordé à PUBLIC par défaut
